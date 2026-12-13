@@ -486,7 +486,7 @@ const questions=[
 {id:316,d:"hard",category:"Health Insurance",q:"The 'adverse selection spiral' in health insurance occurs when:",options:["Healthy people sign up first","As premiums rise, healthier individuals drop coverage, leaving a sicker risk pool that drives premiums even higher, causing more healthy people to leave","The insurer selects bad risks intentionally","The government mandates all plans accept all applicants"],correct:1,explanation:"An adverse selection spiral occurs when rising premiums cause healthier individuals to drop coverage, concentrating sicker (more expensive) members in the pool. This drives premiums higher, causing more healthy departures — a self-reinforcing cycle."},
 {id:317,d:"hard",category:"Health Insurance",q:"The 'risk corridor' provision under the ACA was designed to:",options:["Create physical corridors in hospitals","Stabilize premiums by limiting insurer gains and losses during the initial years of the marketplace","Increase insurer risk","Eliminate all risk for insurers"],correct:1,explanation:"Risk corridors were a temporary ACA risk-sharing mechanism (2014-2016) where the government would compensate insurers whose costs exceeded targets and collect from insurers whose costs were lower, stabilizing the new marketplace."},
 {id:318,d:"hard",category:"Health Insurance",q:"Under 'community rating' (as modified by the ACA), health insurance premiums may vary only by:",options:["Health status, gender, and age","Age (3:1 ratio max), tobacco use (1.5:1 max), geographic area, and family size","Any factor the insurer chooses","Only income level"],correct:1,explanation:"Modified community rating under the ACA allows premium variation only by: age (max 3:1 ratio oldest to youngest), tobacco use (max 1.5:1 ratio), geographic rating area, and family size. Gender, health status, and claims history cannot be used."},
-{id:319,d:"hard",category:"Health Insurance",q:"The 'doctrine of reasonable expectations' in health insurance means:",options:["The insurer can expect maximum premiums","Coverage is interpreted according to what a reasonable person would expect the policy to cover, especially when terms are ambiguous","The insured expects to never pay anything","Reasonable people don't buy insurance"],correct:1,explanation:"As a contract of adhesion, health insurance ambiguities are resolved in favor of the insured based on what a reasonable person would expect the coverage to provide, since the insured had no role in drafting the terms."},
+{id:319,d:"hard",category:"Utah Insurance Law",q:"Under the doctrine of reasonable expectations, a court enforces the coverage a reasonable insured would expect, even when the policy wording does not provide it. How do Utah courts treat this doctrine?",options:["Utah courts apply it in every health and life insurance dispute","The Utah Supreme Court declined to adopt it; ambiguous wording is still read against the insurer","Utah law requires every policy to state the doctrine on its first page","Utah applies it only to group health plans, never to individual policies"],correct:1,explanation:"The Utah Supreme Court declined to adopt the doctrine of reasonable expectations (Allen v. Prudential Property and Casualty, 1992; Alf v. State Farm, 1993). Utah courts still read ambiguous policy wording against the insurer that wrote it, because an insurance policy is a contract of adhesion. National study materials often present the doctrine as a general rule; it is not Utah law."},
 {id:320,d:"hard",category:"Health Insurance",q:"A 'mini-med' or 'limited benefit' health plan typically features:",options:["Comprehensive coverage with high premiums","Low premiums but very low annual and/or per-occurrence benefit maximums","Unlimited benefits","Coverage only for preventive care"],correct:1,explanation:"Mini-med plans offer low premiums but have very low annual or per-occurrence benefit caps (e.g., $10,000-$25,000 per year). The ACA's essential health benefit and annual limit requirements have largely eliminated these plans from the ACA-compliant market."},
 {id:321,d:"hard",category:"Health Insurance",q:"The 'HIPAA Security Rule' specifically addresses:",options:["Physical security of hospitals","Technical, physical, and administrative safeguards for electronic protected health information (ePHI)","Security of insurance agent offices","Security of premium payments"],correct:1,explanation:"The HIPAA Security Rule establishes national standards specifically for protecting electronic PHI (ePHI), requiring covered entities and business associates to implement administrative, physical, and technical safeguards."},
 {id:322,d:"hard",category:"Health Insurance",q:"A 'blanket health insurance policy' covers:",options:["Only one named individual","A group of people who may change (e.g., students, sports teams, event attendees) without naming each individual","Only hospital stays","Only prescription drugs"],correct:1,explanation:"Blanket health insurance covers groups whose membership may fluctuate, such as students at a school, members of a sports team, or attendees at an event. Individuals don't need to be named — coverage applies to anyone who qualifies as a group member."},
@@ -584,7 +584,7 @@ const CAT_COLORS={"Life Insurance General":{accent:"#4ecdc4",light:"rgba(78,205,
 
 const SAVE_KEY="utah_lh_quiz_save";
 
-function defaultState(){return{mode:"menu",selectedCats:[...CATEGORIES],selectedDiffs:["medium"],quizQuestions:[],currentIdx:0,selected:null,showResult:false,answers:{},score:0,quizComplete:false,bookmarked:new Set(),filterMode:"all",startTime:null,endTime:null,questionTimes:{}}}
+function defaultState(){return{mode:"menu",selectedCats:[...CATEGORIES],selectedDiffs:["medium"],quizQuestions:[],currentIdx:0,selected:null,showResult:false,answers:{},score:0,quizComplete:false,bookmarked:new Set(),filterMode:"all",startTime:null,endTime:null,questionTimes:{},optionOrders:{}}}
 
 let state=defaultState();
 
@@ -604,7 +604,7 @@ function loadState(){
     s.bookmarked=new Set(s.bookmarked||[]);
     if(s.quizQuestionIds){
       const idMap=new Map(questions.map(q=>[q.id,q]));
-      s.quizQuestions=s.quizQuestionIds.map(id=>idMap.get(id)).filter(Boolean);
+      s.quizQuestions=s.quizQuestionIds.map(id=>idMap.get(id)).filter(Boolean).map(q=>withOrder(q,(s.optionOrders||{})[q.id]));
       delete s.quizQuestionIds;
     }else{s.quizQuestions=[];}
     if(!s.questionTimes)s.questionTimes={};
@@ -615,6 +615,10 @@ function loadState(){
 function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
 
 function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+// Answer choices are shuffled once per quiz, so the right answer is not always in the same position.
+// The order is saved with the quiz, so a resumed quiz and the results review show the same order.
+function withOrder(q,order){if(!order||order.length!==q.options.length)return q;return{...q,options:order.map(i=>q.options[i]),correct:order.indexOf(q.correct)}}
+function newOrders(qs){const o={};qs.forEach(q=>{o[q.id]=shuffle(q.options.map((_,i)=>i))});return o}
 function getFiltered(){return questions.filter(q=>state.selectedCats.includes(q.category)&&state.selectedDiffs.includes(q.d))}
 function fmtTime(s){const m=Math.floor(s/60);const sec=Math.floor(s%60);return m>0?`${m}m ${sec}s`:`${sec}s`}
 
@@ -674,7 +678,7 @@ function renderMenu(app){
     </div>
     <button class="btn-start" id="startBtn" ${filtered.length===0?'disabled':''}>Start New Quiz — ${filtered.length} Questions (Randomized)</button>
     <div class="card" style="margin-top:16px">
-      <div class="info-box"><strong>How it works:</strong> Questions are <strong>randomly shuffled</strong> each time you start a new quiz. Your progress is <strong>automatically saved</strong> — close the browser and resume later. Wrong answers show detailed explanations. Bookmark tricky questions. Utah requires 70% to pass.<br><br><strong>Easy</strong> = foundational definitions and concepts. <strong>Medium</strong> = application and standard exam-level. <strong>Hard</strong> = complex scenarios, tax rules, and advanced topics.</div>
+      <div class="info-box"><strong>How it works:</strong> Questions and their answer choices are <strong>randomly shuffled</strong> each time you start a new quiz. Your progress is <strong>automatically saved</strong> — close the browser and resume later. Wrong answers show detailed explanations. Bookmark tricky questions. Utah requires 70% to pass.<br><br><strong>Easy</strong> = foundational definitions and concepts. <strong>Medium</strong> = application and standard exam-level. <strong>Hard</strong> = complex scenarios, tax rules, and advanced topics.</div>
     </div>`;
   app.querySelectorAll(".diff-chip").forEach(b=>b.addEventListener("click",()=>{const d=b.dataset.diff;state.selectedDiffs=state.selectedDiffs.includes(d)?state.selectedDiffs.filter(x=>x!==d):[...state.selectedDiffs,d];render()}));
   app.querySelectorAll(".cat-chip").forEach(b=>b.addEventListener("click",()=>{const c=b.dataset.cat;state.selectedCats=state.selectedCats.includes(c)?state.selectedCats.filter(x=>x!==c):[...state.selectedCats,c];render()}));
@@ -684,7 +688,7 @@ function renderMenu(app){
     const cats=[...state.selectedCats];const diffs=[...state.selectedDiffs];
     state=defaultState();
     state.selectedCats=cats;state.selectedDiffs=diffs;
-    state.quizQuestions=shuffle(getFiltered());state.startTime=Date.now();state.mode="quiz";
+    const picked=shuffle(getFiltered());state.optionOrders=newOrders(picked);state.quizQuestions=picked.map(q=>withOrder(q,state.optionOrders[q.id]));state.startTime=Date.now();state.mode="quiz";
     saveState();startQTimer();render();
   });
   const resumeBtn=document.getElementById("resumeBtn");
@@ -819,6 +823,7 @@ function renderResults(app){
   document.getElementById("newQ").addEventListener("click",()=>{clearSave();state=defaultState();render()});
   document.getElementById("retryQ").addEventListener("click",()=>{
     state.quizComplete=false;state.currentIdx=0;state.selected=null;state.showResult=false;state.answers={};state.score=0;state.startTime=Date.now();state.endTime=null;state.questionTimes={};state.filterMode="all";
+    const src=new Map(questions.map(q=>[q.id,q]));state.optionOrders=newOrders(state.quizQuestions);state.quizQuestions=state.quizQuestions.map(q=>withOrder(src.get(q.id),state.optionOrders[q.id]));
     saveState();startQTimer();render();window.scrollTo(0,0);
   });
 }
